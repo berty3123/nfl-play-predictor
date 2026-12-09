@@ -1,0 +1,56 @@
+# Runs the NFL Play Predictor notebook every Tuesday and uploads the new website to Hugging Face.
+name: Weekly website update
+
+on:
+  schedule:
+    - cron: "23 15 * * 2"   # Tuesdays at 15:23 UTC (9:23 AM Chicago in winter, 10:23 AM in summer)
+  workflow_dispatch:         # adds a "Run workflow" button so you can update any time
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Get the notebook
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Run the notebook (downloads new games, retrains all 32 teams, builds the site)
+        run: >
+          jupyter nbconvert --to notebook --execute
+          --ExecutePreprocessor.timeout=-1
+          --output executed.ipynb
+          NFL_Play_Predictor.ipynb
+
+      - name: Upload the website to Hugging Face
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          SPACE_ID: kadenbertrand/nfl-play-predictor   # change this if your Space has a different name
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+          HfApi(token=os.environ["HF_TOKEN"]).upload_folder(
+              folder_path="site", repo_id=os.environ["SPACE_ID"], repo_type="space",
+              commit_message="Weekly update from GitHub Actions")
+          print("Uploaded the new website to", os.environ["SPACE_ID"])
+          PY
+
+      - name: Save the run's results (charts, tables) for 30 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-run
+          path: |
+            executed.ipynb
+            site/
+            *.png
+            *.csv
+          retention-days: 30
