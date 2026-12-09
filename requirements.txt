@@ -1,0 +1,11 @@
+nflreadpy
+pandas
+numpy
+scikit-learn
+matplotlib
+pyarrow
+polars
+jupyter
+nbconvert
+ipykernel
+huggingface_hub
